@@ -1,0 +1,136 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version for @joadr/docs-viewer
+        required: true
+        type: string
+
+jobs:
+  publish:
+    permissions:
+      contents: write
+      id-token: write
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.5
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build package
+        run: bun run build
+
+      - name: Set publish name and version
+        run: |
+          VERSION="${{ inputs.version }}"
+          VERSION="${VERSION#v}"
+          DIST_TAG="latest"
+          if [[ "$VERSION" == *-* ]]; then
+            DIST_TAG="${VERSION#*-}"
+            DIST_TAG="${DIST_TAG%%.*}"
+          fi
+          npm pkg set version="$VERSION" repository.url=https://github.com/joadr/docs-viewer
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+          echo "DIST_TAG=$DIST_TAG" >> "$GITHUB_ENV"
+
+      - name: Publish to npm
+        run: npm publish --access public --provenance --tag "$DIST_TAG"
+
+      - name: Publish to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          NPMRC="$RUNNER_TEMP/npmrc"
+          printf '%s\n' "@joadr:registry=https://npm.pkg.github.com" "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" "always-auth=true" > "$NPMRC"
+          npm publish --userconfig "$NPMRC" --registry https://npm.pkg.github.com --access public --tag "$DIST_TAG"
+
+      - name: Generate release notes
+        run: |
+          PREV_TAG="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
+          if [ -n "$PREV_TAG" ]; then
+            export RANGE="$PREV_TAG..HEAD"
+          else
+            export RANGE="HEAD"
+          fi
+
+          node <<'NODE'
+          const { execSync } = require('node:child_process');
+          const fs = require('node:fs');
+
+          const range = process.env.RANGE;
+          const raw = execSync(`git log --no-merges --pretty=format:%s ${JSON.stringify(range)}`, { encoding: 'utf8' }).trim();
+          const commits = raw ? raw.split('\n').filter(Boolean) : [];
+          const sections = new Map([
+            ['feat', 'Features'],
+            ['fix', 'Fixes'],
+            ['refactor', 'Refactors'],
+            ['docs', 'Docs'],
+            ['build', 'Build'],
+            ['ci', 'CI'],
+            ['test', 'Tests'],
+            ['chore', 'Chores'],
+          ]);
+          const order = ['Features', 'Fixes', 'Refactors', 'Docs', 'Build', 'CI', 'Tests', 'Chores', 'Other'];
+          const buckets = new Map();
+
+          for (const message of commits) {
+            const match = message.match(/^([a-z]+)(?:\(.+\))?:\s*(.+)$/i);
+            const type = match ? match[1].toLowerCase() : 'other';
+            const section = sections.get(type) || 'Other';
+            if (!buckets.has(section)) {
+              buckets.set(section, []);
+            }
+            buckets.get(section).push(match ? match[2] : message);
+          }
+
+          let output = '# Changes\n';
+          for (const section of order) {
+            const items = buckets.get(section);
+            if (!items || !items.length) {
+              continue;
+            }
+            output += `\n## ${section}\n`;
+            for (const item of items) {
+              output += `- ${item}\n`;
+            }
+          }
+
+          if (output === '# Changes\n') {
+            output += '\n- No commits found.\n';
+          }
+
+          fs.writeFileSync('release-notes.md', output);
+          NODE
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RELEASE_FLAGS="--latest"
+          if [ "$DIST_TAG" != "latest" ]; then
+            RELEASE_FLAGS="--prerelease"
+          fi
+
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            $RELEASE_FLAGS \
+            --notes-file release-notes.md

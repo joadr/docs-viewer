@@ -1,0 +1,35 @@
+{
+  "name": "@joadr/docs-viewer",
+  "version": "0.0.1",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.3.5",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/joadr/docs-viewer"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "docs-viewer": "./dist/cli.js"
+  },
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "templates",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "bun build src/index.ts src/cli.ts --root src --outdir dist --entry-naming [name].js --target bun --format esm",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/node": "^26.2.0"
+  }
+}
