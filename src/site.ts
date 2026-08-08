@@ -1,5 +1,5 @@
-import { copyFile, mkdir, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
-import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 import { buildDocs, serveDocs, type DocKind, type DocSpec } from "./index";
@@ -134,7 +134,9 @@ async function prepareOutputDir(cwd: string, outputDir?: string): Promise<string
     return abs;
   }
 
-  return mkdtemp(resolve(tmpdir(), "docs-viewer-"));
+  const abs = resolve(tmpdir(), "docs-viewer", basename(cwd));
+  await mkdir(abs, { recursive: true });
+  return abs;
 }
 
 async function copySourcesAndBuildSpecs(docs: BuiltDoc[], cwd: string, outputDir: string): Promise<DocSpec[]> {

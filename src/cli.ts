@@ -9,14 +9,15 @@ type ParsedArgs = {
   asyncapi?: string;
   outputDir?: string;
   watch?: boolean;
+  buildOnly?: boolean;
   help?: boolean;
 };
 
 function usage(): string {
   return `Usage:
-  bunx docs-viewer --openapi <selector> [--asyncapi <selector>] [--output-dir <dir>] [--watch]
-  bunx docs-viewer --asyncapi <selector> [--openapi <selector>] [--output-dir <dir>] [--watch]
-  bunx docs-viewer <openapi selector> <asyncapi selector> [--output-dir <dir>] [--watch]
+  bunx docs-viewer --openapi <selector> [--asyncapi <selector>] [--output-dir <dir>] [--watch] [--build-only]
+  bunx docs-viewer --asyncapi <selector> [--openapi <selector>] [--output-dir <dir>] [--watch] [--build-only]
+  bunx docs-viewer <openapi selector> <asyncapi selector> [--output-dir <dir>] [--watch] [--build-only]
 `;
 }
 
@@ -34,6 +35,11 @@ function parseArgs(argv: string[]): ParsedArgs {
 
     if (arg === '--watch') {
       parsed.watch = true;
+      continue;
+    }
+
+    if (arg === '--build-only') {
+      parsed.buildOnly = true;
       continue;
     }
 
@@ -111,6 +117,8 @@ async function main() {
     asyncapi: args.asyncapi,
     outputDir: args.outputDir,
   });
+
+  if (args.buildOnly) return;
 
   serveDocs({ rootDir: site.outputDir, cwd: site.cwd });
 
