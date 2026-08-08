@@ -8,6 +8,7 @@ type ParsedArgs = {
   openapi?: string;
   asyncapi?: string;
   outputDir?: string;
+  port?: number;
   watch?: boolean;
   buildOnly?: boolean;
   help?: boolean;
@@ -15,9 +16,9 @@ type ParsedArgs = {
 
 function usage(): string {
   return `Usage:
-  bunx docs-viewer --openapi <selector> [--asyncapi <selector>] [--output-dir <dir>] [--watch] [--build-only]
-  bunx docs-viewer --asyncapi <selector> [--openapi <selector>] [--output-dir <dir>] [--watch] [--build-only]
-  bunx docs-viewer <openapi selector> <asyncapi selector> [--output-dir <dir>] [--watch] [--build-only]
+  bunx docs-viewer --openapi <selector> [--asyncapi <selector>] [--output-dir <dir>] [--port <port>] [--watch] [--build-only]
+  bunx docs-viewer --asyncapi <selector> [--openapi <selector>] [--output-dir <dir>] [--port <port>] [--watch] [--build-only]
+  bunx docs-viewer <openapi selector> <asyncapi selector> [--output-dir <dir>] [--port <port>] [--watch] [--build-only]
 `;
 }
 
@@ -64,6 +65,21 @@ function parseArgs(argv: string[]): ParsedArgs {
       if (!parsed.outputDir) {
         throw new Error('--output-dir requires a directory.');
       }
+      continue;
+    }
+
+    if (arg === '--port') {
+      const value = argv[++i];
+      if (!value) {
+        throw new Error('--port requires a number.');
+      }
+
+      const port = Number(value);
+      if (!Number.isInteger(port) || port <= 0) {
+        throw new Error('--port requires a positive integer.');
+      }
+
+      parsed.port = port;
       continue;
     }
 
@@ -120,7 +136,7 @@ async function main() {
 
   if (args.buildOnly) return;
 
-  serveDocs({ rootDir: site.outputDir, cwd: site.cwd });
+  serveDocs({ rootDir: site.outputDir, cwd: site.cwd, port: args.port });
 
   if (!args.watch) return;
 

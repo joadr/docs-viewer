@@ -24,6 +24,7 @@ Options:
 - `--openapi <selector>`
 - `--asyncapi <selector>`
 - `--output-dir <dir>`
+- `--port <port>`
 - `--watch`
 - `--build-only`
 
@@ -60,6 +61,7 @@ serveDocs({ rootDir: "docs", port: 4173 });
 - the package is designed to be wrapped by a small CLI or script in each repo.
 - `bun run build` emits `dist/` so the published package works with both `bunx` and `npx`.
 - if you omit `--output-dir`, docs are written to `/tmp/docs-viewer/<repo-name>`.
+- if you omit `--port`, the server uses `4173`.
 - `--build-only` generates docs without starting the server.
 
 ## Release
