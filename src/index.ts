@@ -1,5 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export type DocKind = "openapi" | "asyncapi";
 
@@ -90,6 +91,9 @@ async function buildAsyncApiDoc(
   templatePath = defaultTemplateUrl,
 ): Promise<void> {
   const template = await readFile(templatePath, "utf8");
+  const templateDir = dirname(
+    templatePath instanceof URL ? fileURLToPath(templatePath) : templatePath,
+  );
   const outputPath = resolve(cwd, spec.output);
   const yamlPath = toPosixPath(
     relative(dirname(outputPath), resolve(cwd, spec.source)),
@@ -100,6 +104,10 @@ async function buildAsyncApiDoc(
     .replaceAll("{{YAML_PATH}}", `./${yamlPath}`);
 
   await writeFile(outputPath, html);
+
+  for (const asset of ["asyncapi.themes.css", "asyncapi.theme.js"]) {
+    await copyFile(resolve(templateDir, asset), resolve(dirname(outputPath), asset));
+  }
 }
 
 export async function buildDocs(

@@ -1,0 +1,283 @@
+openapi: 3.1.0
+info:
+  title: Ledger Accounts API
+  version: 1.2.0
+  description: |
+    A richer demo API for account lifecycle, balances, and transfers.
+servers:
+  - url: https://api.ledger.example.com/v1
+    description: Production
+  - url: https://sandbox.ledger.example.com/v1
+    description: Sandbox
+tags:
+  - name: Accounts
+    description: Create and manage ledger accounts.
+  - name: Transfers
+    description: Initiate and inspect money movement.
+security:
+  - bearerAuth: []
+paths:
+  /accounts:
+    get:
+      tags: [Accounts]
+      summary: List accounts
+      operationId: listAccounts
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Maximum number of results to return.
+        - name: cursor
+          in: query
+          schema:
+            type: string
+          description: Pagination cursor.
+      responses:
+        "200":
+          description: A paginated account list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountList'
+        "401":
+          $ref: '#/components/responses/UnauthorizedError'
+    post:
+      tags: [Accounts]
+      summary: Create account
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccountRequest'
+      responses:
+        "201":
+          description: Account created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        "422":
+          $ref: '#/components/responses/ValidationError'
+  /accounts/{accountId}:
+    parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Accounts]
+      summary: Get account details
+      operationId: getAccount
+      responses:
+        "200":
+          description: Account details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        "404":
+          $ref: '#/components/responses/NotFoundError'
+    patch:
+      tags: [Accounts]
+      summary: Update account metadata
+      operationId: updateAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAccountRequest'
+      responses:
+        "200":
+          description: Updated account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /transfers:
+    post:
+      tags: [Transfers]
+      summary: Create a transfer
+      operationId: createTransfer
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTransferRequest'
+      responses:
+        "202":
+          description: Transfer accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        "409":
+          $ref: '#/components/responses/ConflictError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    UnauthorizedError:
+      description: Missing or invalid authentication token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFoundError:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ConflictError:
+      description: Transfer conflicts with an existing operation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Account:
+      type: object
+      required: [id, name, status, balance, currency, createdAt]
+      properties:
+        id:
+          type: string
+          example: acct_01J6N9K2V4Q8YV9KQG2R7K3VQH
+        name:
+          type: string
+          example: Operating checking
+        status:
+          type: string
+          enum: [active, frozen, closed]
+        currency:
+          type: string
+          example: USD
+        balance:
+          $ref: '#/components/schemas/Money'
+        createdAt:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+    AccountList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+    PaginationMeta:
+      type: object
+      required: [limit, nextCursor]
+      properties:
+        limit:
+          type: integer
+        nextCursor:
+          type: string
+          nullable: true
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          type: integer
+          description: Amount in minor units.
+          example: 125000
+        currency:
+          type: string
+          example: USD
+    CreateAccountRequest:
+      type: object
+      required: [name, currency]
+      properties:
+        name:
+          type: string
+          minLength: 3
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        tags:
+          type: array
+          items:
+            type: string
+    UpdateAccountRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+    CreateTransferRequest:
+      type: object
+      required: [sourceAccountId, destinationAccountId, amount]
+      properties:
+        sourceAccountId:
+          type: string
+        destinationAccountId:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        memo:
+          type: string
+    Transfer:
+      type: object
+      required: [id, status, amount, sourceAccountId, destinationAccountId, createdAt]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [pending, completed, failed]
+        amount:
+          $ref: '#/components/schemas/Money'
+        sourceAccountId:
+          type: string
+        destinationAccountId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string

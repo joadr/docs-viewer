@@ -4,68 +4,41 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{TITLE}}</title>
+    <script>
+      (() => {
+        const themes = ["system", "light", "dark"];
+        const preference = (() => {
+          try {
+            const value = localStorage.getItem("docs-viewer.asyncapi.theme");
+            return themes.includes(value) ? value : "system";
+          } catch {
+            return "system";
+          }
+        })();
+        const resolved =
+          preference === "system"
+            ? window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light"
+            : preference;
+
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.dataset.themePreference = preference;
+        document.documentElement.style.colorScheme = resolved;
+      })();
+    </script>
     <link
       rel="stylesheet"
       href="https://unpkg.com/@asyncapi/react-component@latest/styles/default.min.css"
     />
-    <style>
-      :root {
-        color-scheme: dark;
-        background: #0b1020;
-      }
-
-      html,
-      body,
-      #asyncapi {
-        margin: 0;
-        min-height: 100%;
-        background: #0b1020;
-        color: #e5e7eb;
-      }
-
-      body {
-        font-family: system-ui, sans-serif;
-      }
-
-      #asyncapi > div,
-      #asyncapi > div > div {
-        background: #0b1020 !important;
-      }
-
-      #asyncapi .bg-white,
-      #asyncapi .bg-gray-50,
-      #asyncapi .bg-gray-100,
-      #asyncapi .bg-gray-200,
-      #asyncapi .aui-root,
-      #asyncapi .container,
-      #asyncapi .panel-center,
-      #asyncapi .hidden.sidebar,
-      #asyncapi section {
-        background-color: #111827 !important;
-      }
-
-      #asyncapi .bg-gray-800,
-      #asyncapi .bg-gray-900,
-      #asyncapi .bg-gray-950 {
-        background-color: #0b1020 !important;
-      }
-
-      #asyncapi [class*="border-gray-"] {
-        border-color: #334155 !important;
-      }
-
-      #asyncapi .text-gray-700,
-      #asyncapi .text-gray-600,
-      #asyncapi .text-gray-500,
-      #asyncapi .text-gray-400,
-      #asyncapi .text-gray-300,
-      #asyncapi .font-light,
-      #asyncapi .aui-root {
-        color: #e5e7eb !important;
-      }
-    </style>
+    <link rel="stylesheet" href="./asyncapi.themes.css" />
+    <script defer src="./asyncapi.theme.js"></script>
   </head>
   <body>
+    <div class="theme-switcher" data-theme-switcher>
+      <button type="button" class="theme-trigger" data-theme-trigger aria-haspopup="menu" aria-expanded="false">Theme</button>
+      <div class="theme-menu" data-theme-menu hidden></div>
+    </div>
     <div id="asyncapi"></div>
     <script src="https://unpkg.com/@asyncapi/react-component@latest/browser/standalone/index.js"></script>
     <script>

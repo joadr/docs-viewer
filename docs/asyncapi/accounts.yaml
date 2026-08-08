@@ -1,0 +1,152 @@
+asyncapi: 2.6.0
+info:
+  title: Ledger Accounts Events
+  version: 2.0.0
+  description: |
+    Demo event streams for account creation, balance changes, and transfer updates.
+defaultContentType: application/json
+servers:
+  production:
+    url: mqtts://broker.ledger.example.com:8883
+    protocol: mqtt
+    description: Production broker
+  sandbox:
+    url: mqtt://sandbox-broker.ledger.example.com:1883
+    protocol: mqtt
+    description: Sandbox broker
+channels:
+  accounts/created:
+    subscribe:
+      summary: Emitted when a new account is created.
+      operationId: onAccountCreated
+      message:
+        $ref: '#/components/messages/AccountCreated'
+  accounts/{accountId}/balance-updated:
+    parameters:
+      accountId:
+        schema:
+          type: string
+    subscribe:
+      summary: Emitted when the account balance changes.
+      operationId: onBalanceUpdated
+      message:
+        $ref: '#/components/messages/BalanceUpdated'
+  transfers/requested:
+    publish:
+      summary: Sent when a transfer is requested by the API.
+      operationId: publishTransferRequested
+      message:
+        $ref: '#/components/messages/TransferRequested'
+  transfers/failed:
+    subscribe:
+      summary: Published when a transfer cannot be completed.
+      operationId: onTransferFailed
+      message:
+        $ref: '#/components/messages/TransferFailed'
+components:
+  messages:
+    AccountCreated:
+      name: AccountCreated
+      title: Account created event
+      summary: Account lifecycle event for downstream consumers.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/AccountCreated'
+      examples:
+        - name: created
+          payload:
+            id: evt_01J6N9K7Q4K5Y5A7XQ2V9M5J0Y
+            accountId: acct_01J6N9K2V4Q8YV9KQG2R7K3VQH
+            name: Operating checking
+            currency: USD
+            createdAt: '2026-08-07T12:05:04Z'
+    BalanceUpdated:
+      name: BalanceUpdated
+      title: Balance updated event
+      summary: Emits a ledger balance snapshot after a posted transaction.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/BalanceUpdated'
+    TransferRequested:
+      name: TransferRequested
+      title: Transfer requested event
+      summary: Published when a transfer is requested.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TransferRequested'
+    TransferFailed:
+      name: TransferFailed
+      title: Transfer failed event
+      summary: Emitted when a transfer fails validation or settlement.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TransferFailed'
+  schemas:
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          type: integer
+          example: 250000
+        currency:
+          type: string
+          example: USD
+    AccountCreated:
+      type: object
+      required: [id, accountId, name, currency, createdAt]
+      properties:
+        id:
+          type: string
+        accountId:
+          type: string
+        name:
+          type: string
+        currency:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    BalanceUpdated:
+      type: object
+      required: [id, accountId, balance, effectiveAt]
+      properties:
+        id:
+          type: string
+        accountId:
+          type: string
+        balance:
+          $ref: '#/components/schemas/Money'
+        effectiveAt:
+          type: string
+          format: date-time
+    TransferRequested:
+      type: object
+      required: [id, transferId, sourceAccountId, destinationAccountId, amount, requestedAt]
+      properties:
+        id:
+          type: string
+        transferId:
+          type: string
+        sourceAccountId:
+          type: string
+        destinationAccountId:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        requestedAt:
+          type: string
+          format: date-time
+    TransferFailed:
+      type: object
+      required: [id, transferId, reason, failedAt]
+      properties:
+        id:
+          type: string
+        transferId:
+          type: string
+        reason:
+          type: string
+        failedAt:
+          type: string
+          format: date-time
